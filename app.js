@@ -10,7 +10,7 @@ import {
   importDatabase
 } from './db.js';
 
-const APP_VERSION = 'v7';
+const APP_VERSION = 'v8';
 const THEME_KEY = 'financa_minimal_theme';
 let swRegistration = null;
 
@@ -69,15 +69,21 @@ const state = {
   cardPaidInvoices: {}
 };
 
-const today = new Date();
-let viewYear = today.getFullYear();
-let viewMonth = today.getMonth();
+function getNow() {
+  return new Date();
+}
+
+const initialNow = getNow();
+let viewYear = initialNow.getFullYear();
+let viewMonth = initialNow.getMonth();
 let activeScreen = 'overview'; // 'overview' | 'transactions' | 'cards'
 let txFilter = 'all';
+let txStatusFilter = 'all'; // 'all' | 'pending' | 'paid'
 let txSearch = '';
 let selectedCardId = 'all';
 let currentFormType = 'bill';
 let selectedCardColor = '#171717';
+let editingRecurringDay = null;
 let toastTimer = null;
 
 const instSelect = document.getElementById('entryInstallments');
@@ -143,15 +149,16 @@ function formatDateBR(dateStr) {
 }
 
 function todayISO() {
-  const y = today.getFullYear();
-  const m = String(today.getMonth() + 1).padStart(2, '0');
-  const d = String(today.getDate()).padStart(2, '0');
+  const now = getNow();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
 function clampedDate(year, month, day) {
   const maxDay = new Date(year, month + 1, 0).getDate();
-  const safeDay = Math.min(day, maxDay);
+  const safeDay = Math.min(Math.max(1, day), maxDay);
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
 }
 
@@ -237,7 +244,6 @@ function getTransactionInvoiceMonth(tx) {
   return offset === 0 ? baseInvMonth : addMonthsKey(baseInvMonth, offset);
 }
 
-// Status completo da fatura (Ciclo: Aberta/Fechada/Futura + Pagamento: Paga/Pendente/Vencida)
 function getInvoiceStatus(card, dueYear, dueMonth, totalAmount) {
   const mKey = getMonthKey(dueYear, dueMonth);
   const win = getInvoiceWindow(dueYear, dueMonth, card);
@@ -339,7 +345,8 @@ function getInvoiceStatus(card, dueYear, dueMonth, totalAmount) {
 
 function getCardCommittedAmount(rawCard) {
   const card = normalizeCard(rawCard);
-  const currMonthKey = getMonthKey(today.getFullYear(), today.getMonth());
+  const now = getNow();
+  const currMonthKey = getMonthKey(now.getFullYear(), now.getMonth());
   let total = 0;
 
   for (const tx of state.transactions) {
@@ -352,11 +359,11 @@ function getCardCommittedAmount(rawCard) {
   }
 
   const openMonthsToCheck = [currMonthKey, addMonthsKey(currMonthKey, 1)];
+  const todayStr = todayISO();
   for (const mKey of openMonthsToCheck) {
     if (isInvoicePaid(card.id, mKey)) continue;
     const [y, m] = mKey.split('-').map(Number);
     const win = getInvoiceWindow(y, m - 1, card);
-    const todayStr = todayISO();
     if (mKey === currMonthKey || (todayStr >= win.startDate && todayStr < win.closingDate)) {
       const recItems = getCardRecurringForInvoice(card, y, m - 1);
       total += recItems.reduce((acc, r) => acc + r.amount, 0);
@@ -622,20 +629,24 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
 
 // Render Principal
 function render() {
+  const now = getNow();
+  const isCurrentMonth = viewYear === now.getFullYear() && viewMonth === now.getMonth();
   const mDate = new Date(viewYear, viewMonth, 1);
+
   document.getElementById('monthLabel').textContent =
     mDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  document.getElementById('jumpTodayBtn').style.display = isCurrentMonth ? 'none' : 'inline-flex';
 
   const mKey = getMonthKey(viewYear, viewMonth);
   const items = getMonthItems(viewYear, viewMonth);
 
-  if (activeScreen === 'overview') renderOverviewScreen(items);
+  if (activeScreen === 'overview') renderOverviewScreen(items, mKey);
   else if (activeScreen === 'transactions') renderTransactionsScreen(items);
   else if (activeScreen === 'cards') renderCardsScreen(items, mKey);
 }
 
 // TELA 1: VISÃO GERAL
-function renderOverviewScreen(items) {
+function renderOverviewScreen(items, mKey) {
   const container = document.getElementById('screen-overview');
   const incomeItems = items.filter((i) => i.type === 'income');
   const expenseItems = items.filter((i) => i.type !== 'income');
@@ -654,6 +665,22 @@ function renderOverviewScreen(items) {
   const cardItems = expenseItems.filter((i) => i.paymentMethod === 'credit_card');
   const cardTotal = cardItems.reduce((acc, i) => acc + i.amount, 0);
   const pendingItems = items.filter((i) => !i.isPaid && i.paymentMethod !== 'credit_card');
+
+  const invoiceAlerts = state.cards.map((card) => {
+    const used = cardItems.filter((i) => i.cardId === card.id).reduce((acc, i) => acc + i.amount, 0);
+    const status = getInvoiceStatus(card, viewYear, viewMonth, used);
+    return { card, used, status };
+  }).filter(({ used, status }) => !status.isPaid && used > 0 && (status.payCode === 'overdue' || status.payCode === 'pending'));
+
+  const alertHtml = invoiceAlerts.length > 0 ? `
+    <div class="alert-banner ${invoiceAlerts.some((x) => x.status.payCode === 'overdue') ? 'danger' : ''}" id="invoiceAlertBanner">
+      <div>
+        <strong>${invoiceAlerts.length === 1 ? 'Fatura exige atenção:' : `${invoiceAlerts.length} faturas exigem atenção:`}</strong>
+        ${invoiceAlerts.map((x) => `${escapeHtml(x.card.name)} (${x.status.payLabel.toLowerCase()} • ${formatBRL(x.used)})`).join(', ')}
+      </div>
+      <span style="font-weight:700; white-space:nowrap;">Ver →</span>
+    </div>
+  ` : '';
 
   const cardTilesHtml = state.cards.map((card) => {
     const used = cardItems
@@ -706,6 +733,8 @@ function renderOverviewScreen(items) {
       </div>
     </div>
 
+    ${alertHtml}
+
     <div class="mini-kpi-grid">
       <div class="mini-kpi">
         <span class="split-label">Pendências Diretas</span>
@@ -713,7 +742,7 @@ function renderOverviewScreen(items) {
         <div class="split-sub">Contas e recebimentos</div>
       </div>
       <div class="mini-kpi">
-        <span class="split-label">Faturas do Mês</span>
+        <span class="split-label">Faturas (${formatMonthShort(mKey)})</span>
         <div class="split-value">${formatBRL(cardTotal)}</div>
         <div class="split-sub">${state.cards.length} ${state.cards.length === 1 ? 'cartão ativo' : 'cartões ativos'}</div>
       </div>
@@ -737,6 +766,11 @@ function renderOverviewScreen(items) {
       </div>
     </div>
   `;
+
+  document.getElementById('invoiceAlertBanner')?.addEventListener('click', () => {
+    if (invoiceAlerts.length === 1) selectedCardId = invoiceAlerts[0].card.id;
+    switchScreen('cards');
+  });
 
   document.getElementById('goToCardsBtn').addEventListener('click', () => {
     selectedCardId = 'all';
@@ -773,6 +807,12 @@ function renderTransactionsScreen(items) {
         <button class="pill-btn" data-filter="subscription">Assinaturas</button>
       </div>
 
+      <div class="filter-pills" id="txStatusPills">
+        <button class="pill-btn" data-status="all">Todos status</button>
+        <button class="pill-btn" data-status="pending">Pendentes</button>
+        <button class="pill-btn" data-status="paid">Concluídos</button>
+      </div>
+
       <div class="tx-toolbar">
         <span id="txCountLabel"></span>
         <span id="txTotalLabel"></span>
@@ -792,6 +832,13 @@ function renderTransactionsScreen(items) {
       txFilter = btn.dataset.filter;
       updateTransactionsList(getMonthItems(viewYear, viewMonth));
     });
+
+    container.querySelector('#txStatusPills').addEventListener('click', (e) => {
+      const btn = e.target.closest('.pill-btn');
+      if (!btn) return;
+      txStatusFilter = btn.dataset.status;
+      updateTransactionsList(getMonthItems(viewYear, viewMonth));
+    });
   }
 
   updateTransactionsList(items);
@@ -802,22 +849,33 @@ function updateTransactionsList(items) {
   container.querySelectorAll('#txFilterPills .pill-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.filter === txFilter);
   });
+  container.querySelectorAll('#txStatusPills .pill-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.status === txStatusFilter);
+  });
 
   const q = txSearch.trim().toLowerCase();
   const filtered = items.filter((item) => {
     const matchType = txFilter === 'all' || item.type === txFilter;
+    const matchStatus =
+      txStatusFilter === 'all' ||
+      (txStatusFilter === 'paid' && item.isPaid) ||
+      (txStatusFilter === 'pending' && !item.isPaid);
     const matchText = !q || item.title.toLowerCase().includes(q);
-    return matchType && matchText;
+    return matchType && matchStatus && matchText;
   });
 
-  const netSum = filtered.reduce((acc, i) => acc + (i.type === 'income' ? i.amount : -i.amount), 0);
+  const incSum = filtered.filter((i) => i.type === 'income').reduce((acc, i) => acc + i.amount, 0);
+  const expSum = filtered.filter((i) => i.type !== 'income').reduce((acc, i) => acc + i.amount, 0);
+  const netSum = incSum - expSum;
   const absSum = filtered.reduce((acc, i) => acc + i.amount, 0);
 
   document.getElementById('txCountLabel').textContent =
     `${filtered.length} ${filtered.length === 1 ? 'movimentação' : 'movimentações'}`;
 
   document.getElementById('txTotalLabel').textContent =
-    txFilter === 'all' ? `Líquido: ${formatBRL(netSum)}` : `Total: ${formatBRL(absSum)}`;
+    txFilter === 'all'
+      ? `Saldo: ${formatBRL(netSum)} (Entr. ${formatBRL(incSum)} • Saíd. ${formatBRL(expSum)})`
+      : `Total: ${formatBRL(absSum)}`;
 
   const listArea = document.getElementById('txListArea');
   listArea.innerHTML = buildItemListHTML(filtered, 'Nenhuma movimentação encontrada.');
@@ -928,7 +986,7 @@ function renderCardsScreen(items, mKey) {
 
     const subsTotal = filteredItems.filter((i) => i.type === 'subscription').reduce((a, i) => a + i.amount, 0);
     const instTotal = filteredItems.filter((i) => !!i.installmentLabel).reduce((a, i) => a + i.amount, 0);
-    const spotTotal = total - subsTotal - instTotal;
+    const spotTotal = Math.max(0, total - subsTotal - instTotal);
 
     detailHtml = `
       <div class="invoice-detail-card">
@@ -941,14 +999,14 @@ function renderCardsScreen(items, mKey) {
               <span class="status-pill ${status.payClass}">${status.payLabel}</span>
             </div>
             <div class="split-sub" style="margin-top:5px;">
-              <button class="link-btn" id="showAllCardsBtn">← Ver todos os cartões</button>
+              <button type="button" class="link-btn" id="showAllCardsBtn">← Ver todos os cartões</button>
             </div>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
-            <button class="icon-btn" id="editSelectedCardBtn" title="Editar cartão" aria-label="Editar cartão">
+            <button type="button" class="icon-btn" id="editSelectedCardBtn" title="Editar cartão" aria-label="Editar cartão">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             </button>
-            <button class="btn btn-sm ${paid ? 'btn-outline' : 'btn-primary'}" id="paySelectedInvoiceBtn">
+            <button type="button" class="btn btn-sm ${paid ? 'btn-outline' : 'btn-primary'}" id="paySelectedInvoiceBtn">
               ${paid ? 'Reabrir Fatura' : 'Pagar Fatura'}
             </button>
           </div>
@@ -994,7 +1052,7 @@ function renderCardsScreen(items, mKey) {
   container.innerHTML = `
     <div class="cards-carousel">
       ${carouselHtml}
-      <button class="add-card-tile" id="carouselAddCardBtn">
+      <button type="button" class="add-card-tile" id="carouselAddCardBtn">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
         <span>Novo Cartão</span>
       </button>
@@ -1093,6 +1151,13 @@ document.getElementById('nextMonth').addEventListener('click', () => {
   const next = addMonths(viewYear, viewMonth, 1);
   viewYear = next.year;
   viewMonth = next.month;
+  render();
+});
+
+document.getElementById('jumpTodayBtn').addEventListener('click', () => {
+  const now = getNow();
+  viewYear = now.getFullYear();
+  viewMonth = now.getMonth();
   render();
 });
 
@@ -1205,6 +1270,7 @@ document.getElementById('typeGrid').addEventListener('click', (e) => {
 
 function openNewModal() {
   entryForm.reset();
+  editingRecurringDay = null;
   populateCardSelect();
   document.getElementById('entryId').value = '';
   document.getElementById('entryKind').value = '';
@@ -1219,9 +1285,10 @@ function openNewModal() {
   if (activeScreen === 'transactions' && txFilter !== 'all') defaultType = txFilter;
   else if (activeScreen === 'cards') defaultType = 'purchase';
 
-  entryDateInput.value = getMonthKey(viewYear, viewMonth) === getMonthKey(today.getFullYear(), today.getMonth())
+  const now = getNow();
+  entryDateInput.value = getMonthKey(viewYear, viewMonth) === getMonthKey(now.getFullYear(), now.getMonth())
     ? todayISO()
-    : clampedDate(viewYear, viewMonth, today.getDate());
+    : clampedDate(viewYear, viewMonth, now.getDate());
 
   entryMethodSelect.value = activeScreen === 'cards' ? 'credit_card' : 'pix_debit';
   setFormType(defaultType);
@@ -1231,6 +1298,7 @@ function openNewModal() {
 
 function openEditModal(id, kind) {
   entryForm.reset();
+  editingRecurringDay = null;
   document.getElementById('entryId').value = id;
   document.getElementById('entryKind').value = kind;
   document.getElementById('typeSelectorGroup').style.display = 'none';
@@ -1254,6 +1322,7 @@ function openEditModal(id, kind) {
   } else {
     const rec = state.recurring.find((r) => r.id === id);
     if (!rec) return;
+    editingRecurringDay = rec.day;
     populateCardSelect(rec.cardId);
     document.getElementById('entryModalTitle').textContent = 'Editar Recorrência';
     document.getElementById('entryGroupId').value = '';
@@ -1294,23 +1363,29 @@ entryForm.addEventListener('submit', async (e) => {
     if (kind === 'single') {
       const item = state.transactions.find((t) => t.id === id);
       if (item) {
+        const wasCard = item.paymentMethod === 'credit_card';
+        const nowCard = paymentMethod === 'credit_card';
         Object.assign(item, {
           title,
           amount,
           date: dateStr,
           purchaseDate: dateStr,
           paymentMethod,
-          cardId
+          cardId,
+          paid: wasCard !== nowCard ? false : item.paid
         });
         await putItem('transactions', item);
       }
     } else {
       const rec = state.recurring.find((r) => r.id === id);
       if (rec) {
-        Object.assign(rec, { title, amount, day: d, paymentMethod, cardId });
+        const clampedOrig = clampedDate(y, m - 1, editingRecurringDay ?? rec.day);
+        const dayToSave = editingRecurringDay && dateStr === clampedOrig ? editingRecurringDay : d;
+        Object.assign(rec, { title, amount, day: dayToSave, paymentMethod, cardId });
         await putItem('recurring', rec);
       }
     }
+    editingRecurringDay = null;
     showToast('Movimentação atualizada');
   } else {
     const isFixed = (currentFormType === 'bill' || isIncome) && document.getElementById('entryFixed').checked;
@@ -1430,7 +1505,8 @@ document.getElementById('endRecurringBtn').addEventListener('click', async () =>
   const id = document.getElementById('entryId').value;
   const rec = state.recurring.find((r) => r.id === id);
   if (rec) {
-    rec.endMonth = getMonthKey(viewYear, viewMonth);
+    const targetMonth = getMonthKey(viewYear, viewMonth);
+    rec.endMonth = targetMonth < rec.startMonth ? rec.startMonth : targetMonth;
     await putItem('recurring', rec);
   }
   entryModal.classList.remove('open');
@@ -1572,6 +1648,14 @@ document.getElementById('addCardFromSettingsBtn').addEventListener('click', () =
 document.getElementById('closeSettingsModal').addEventListener('click', () => settingsModal.classList.remove('open'));
 settingsModal.addEventListener('click', (e) => {
   if (e.target === settingsModal) settingsModal.classList.remove('open');
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    entryModal.classList.remove('open');
+    cardModal.classList.remove('open');
+    settingsModal.classList.remove('open');
+  }
 });
 
 document.getElementById('checkUpdateBtn').addEventListener('click', async () => {
