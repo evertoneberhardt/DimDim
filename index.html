@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#171717" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -12,79 +12,102 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="brand">Finança Minimal</div>
-      <div class="header-actions">
-        <button class="icon-btn" id="themeToggle" title="Alternar tema" aria-label="Alternar tema">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+  <div class="app-shell">
+    <header class="top-header">
+      <div class="header-top-row">
+        <div>
+          <div class="brand">Finança Minimal</div>
+          <h1 class="screen-title" id="screenTitle">Visão Geral</h1>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" id="themeToggle" title="Alternar tema" aria-label="Alternar tema">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          </button>
+          <button class="icon-btn" id="settingsBtn" title="Configurações" aria-label="Configurações">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="month-nav">
+        <button class="nav-arrow" id="prevMonth" aria-label="Mês anterior">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
-        <button class="icon-btn" id="settingsBtn" title="Configurações e Cartões" aria-label="Configurações e Cartões">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="month-label" id="monthLabel"></span>
+        <button class="nav-arrow" id="nextMonth" aria-label="Próximo mês">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
         </button>
       </div>
     </header>
 
-    <div class="month-nav">
-      <button class="nav-arrow" id="prevMonth" aria-label="Mês anterior">&#8592;</button>
-      <span class="month-label" id="monthLabel"></span>
-      <button class="nav-arrow" id="nextMonth" aria-label="Próximo mês">&#8594;</button>
-    </div>
-
-    <div class="summary-grid">
-      <div class="summary-card">
-        <span class="summary-label">Total do Mês</span>
-        <div class="summary-value" id="sumTotal">R$ 0,00</div>
-      </div>
-      <div class="summary-card">
-        <span class="summary-label">A Pagar</span>
-        <div class="summary-value val-amber" id="sumPending">R$ 0,00</div>
-      </div>
-      <div class="summary-card">
-        <span class="summary-label">Faturas Cartões</span>
-        <div class="summary-value" id="sumCard">R$ 0,00</div>
-      </div>
-    </div>
-
-    <div class="tabs" id="tabs">
-      <button class="tab-btn active" data-tab="all">Visão Geral</button>
-      <button class="tab-btn" data-tab="bill">Contas a Pagar</button>
-      <button class="tab-btn" data-tab="purchase">Compras</button>
-      <button class="tab-btn" data-tab="subscription">Assinaturas</button>
-      <button class="tab-btn" data-tab="card">Cartões</button>
-    </div>
-
-    <div id="cardPanelContainer"></div>
-    <div class="list" id="itemsList"></div>
+    <main>
+      <section class="screen active" id="screen-overview"></section>
+      <section class="screen" id="screen-transactions"></section>
+      <section class="screen" id="screen-cards"></section>
+    </main>
   </div>
 
-  <button class="fab" id="addBtn" aria-label="Novo lançamento">
+  <!-- FAB (+) -->
+  <button class="fab" id="addBtn" aria-label="Nova movimentação" title="Nova movimentação">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
   </button>
 
-  <!-- Modal Novo/Editar Lançamento -->
+  <!-- Navegação Inferior -->
+  <nav class="bottom-nav" aria-label="Navegação principal">
+    <button class="nav-item active" data-screen="overview">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+      <span>Visão Geral</span>
+    </button>
+    <button class="nav-item" data-screen="transactions">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+      <span>Movimentações</span>
+    </button>
+    <button class="nav-item" data-screen="cards">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+      <span>Cartões</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Modal Nova/Editar Movimentação -->
   <div class="modal-backdrop" id="entryModal">
     <div class="modal">
       <div class="modal-header">
-        <div class="modal-title" id="entryModalTitle">Novo Lançamento</div>
+        <div class="modal-title" id="entryModalTitle">Nova Movimentação</div>
         <button class="icon-btn" id="closeEntryModal" aria-label="Fechar">&#10005;</button>
       </div>
 
       <form id="entryForm">
         <input type="hidden" id="entryId" />
         <input type="hidden" id="entryKind" />
+        <input type="hidden" id="entryGroupId" />
 
         <div class="form-group" id="typeSelectorGroup">
-          <div class="segmented" id="typeSegmented">
-            <button type="button" class="seg-btn active" data-type="bill">Conta</button>
-            <button type="button" class="seg-btn" data-type="purchase">Compra</button>
-            <button type="button" class="seg-btn" data-type="subscription">Assinatura</button>
+          <span class="form-label">Escolha o tipo</span>
+          <div class="type-grid" id="typeGrid">
+            <button type="button" class="type-option" data-type="income">
+              <span class="type-icon income">↑</span>
+              <span>Receita</span>
+            </button>
+            <button type="button" class="type-option active" data-type="bill">
+              <span class="type-icon bill">≡</span>
+              <span>Conta a Pagar</span>
+            </button>
+            <button type="button" class="type-option" data-type="purchase">
+              <span class="type-icon purchase">◈</span>
+              <span>Compra</span>
+            </button>
+            <button type="button" class="type-option" data-type="subscription">
+              <span class="type-icon subscription">↻</span>
+              <span>Assinatura</span>
+            </button>
           </div>
         </div>
 
         <div class="form-group">
           <label class="form-label" for="entryTitle">Descrição</label>
-          <input type="text" id="entryTitle" class="form-input" placeholder="Ex: Aluguel, Supermercado, Netflix..." required />
+          <input type="text" id="entryTitle" class="form-input" placeholder="Ex: Salário, Aluguel, Mercado..." required />
         </div>
 
         <div class="form-row">
@@ -98,7 +121,7 @@
           </div>
         </div>
 
-        <div class="form-row">
+        <div class="form-row" id="paymentFieldsRow">
           <div class="form-group">
             <label class="form-label" for="entryMethod">Forma de Pagamento</label>
             <select id="entryMethod" class="form-select">
@@ -113,19 +136,20 @@
         </div>
 
         <div class="form-group" id="installmentsGroup" style="display:none;">
-          <label class="form-label" for="entryInstallments">Parcelas</label>
+          <label class="form-label" for="entryInstallments">Parcelamento</label>
           <select id="entryInstallments" class="form-select"></select>
         </div>
 
-        <div class="form-group" id="recurringBillGroup">
+        <div class="form-group" id="recurringGroup">
           <label class="checkbox-row">
-            <input type="checkbox" id="entryFixedBill" />
-            <span>Conta fixa (repetir todo mês)</span>
+            <input type="checkbox" id="entryFixed" />
+            <span id="recurringLabel">Conta fixa (repetir todo mês)</span>
           </label>
         </div>
 
         <div class="modal-actions">
           <button type="button" class="btn btn-danger" id="deleteEntryBtn" style="display:none;">Excluir</button>
+          <button type="button" class="btn btn-danger" id="deleteGroupBtn" style="display:none;">Excluir parcelas</button>
           <button type="button" class="btn btn-outline" id="endRecurringBtn" style="display:none;">Encerrar aqui</button>
           <button type="submit" class="btn btn-primary">Salvar</button>
         </div>
@@ -161,7 +185,7 @@
         </div>
 
         <div class="form-group">
-          <span class="form-label">Cor de Identificação</span>
+          <span class="form-label">Cor do Cartão</span>
           <div class="color-picker" id="cardColorPicker">
             <button type="button" class="color-option selected" data-color="#171717" style="background:#171717;"></button>
             <button type="button" class="color-option" data-color="#8b5cf6" style="background:#8b5cf6;"></button>
@@ -189,7 +213,7 @@
       </div>
 
       <div class="form-group">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div class="section-header-row">
           <span class="form-label" style="margin:0;">Meus Cartões</span>
           <button type="button" class="btn btn-outline btn-sm" id="addCardFromSettingsBtn">+ Novo Cartão</button>
         </div>
@@ -200,7 +224,7 @@
 
       <div class="form-group">
         <span class="form-label">Banco de Dados Local (IndexedDB)</span>
-        <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="settings-stack">
           <button class="btn btn-outline" id="exportBtn">Exportar Backup (JSON)</button>
           <label class="btn btn-outline" style="cursor:pointer;">
             Importar Backup (JSON)
