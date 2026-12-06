@@ -10,13 +10,56 @@ import {
   importDatabase
 } from './db.js';
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  });
-}
-
+const APP_VERSION = 'v7';
 const THEME_KEY = 'financa_minimal_theme';
+let swRegistration = null;
+
+async function setupServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+
+  const hadController = !!navigator.serviceWorker.controller;
+  let refreshing = false;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || refreshing) return;
+    if (document.querySelector('.modal-backdrop.open')) {
+      showToast('Nova versão instalada! Recarregando...');
+      setTimeout(() => {
+        refreshing = true;
+        window.location.reload();
+      }, 1200);
+      return;
+    }
+    refreshing = true;
+    window.location.reload();
+  });
+
+  try {
+    swRegistration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+
+    if (swRegistration.waiting) {
+      swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    }
+
+    swRegistration.addEventListener('updatefound', () => {
+      const installing = swRegistration.installing;
+      if (!installing) return;
+      installing.addEventListener('statechange', () => {
+        if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+          installing.postMessage({ type: 'SKIP_WAITING' });
+        }
+      });
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        swRegistration?.update().catch(() => {});
+      }
+    });
+  } catch {
+    // Ambiente sem HTTPS/localhost
+  }
+}
 
 const state = {
   cards: [],
@@ -123,7 +166,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
 }
 
 // Regras de Cartão e Ciclo de Fatura
@@ -194,62 +237,102 @@ function getTransactionInvoiceMonth(tx) {
   return offset === 0 ? baseInvMonth : addMonthsKey(baseInvMonth, offset);
 }
 
-// Status da fatura conforme data de fechamento e vencimento
+// Status completo da fatura (Ciclo: Aberta/Fechada/Futura + Pagamento: Paga/Pendente/Vencida)
 function getInvoiceStatus(card, dueYear, dueMonth, totalAmount) {
   const mKey = getMonthKey(dueYear, dueMonth);
   const win = getInvoiceWindow(dueYear, dueMonth, card);
   const paid = isInvoicePaid(card.id, mKey);
   const todayStr = todayISO();
 
+  const isClosed = todayStr >= win.closingDate;
+  const isOpen = todayStr >= win.startDate && todayStr < win.closingDate;
+  const isOverdue = !paid && totalAmount > 0 && todayStr > win.dueDate;
+
+  let cycleCode = 'future';
+  let cycleLabel = 'Futura';
+  let cycleClass = 'status-future';
+
+  if (isClosed) {
+    cycleCode = 'closed';
+    cycleLabel = 'Fechada';
+    cycleClass = 'status-closed';
+  } else if (isOpen) {
+    cycleCode = 'open';
+    cycleLabel = 'Aberta';
+    cycleClass = 'status-open';
+  }
+
+  let payCode = 'open';
+  let payLabel = 'Em aberto';
+  let payClass = 'status-open';
+
+  if (paid) {
+    payCode = 'paid';
+    payLabel = 'Paga';
+    payClass = 'status-paid';
+  } else if (isOverdue) {
+    payCode = 'overdue';
+    payLabel = 'Vencida';
+    payClass = 'status-overdue';
+  } else if (isClosed) {
+    if (totalAmount > 0) {
+      payCode = 'pending';
+      payLabel = 'Pendente';
+      payClass = 'status-pending';
+    } else {
+      payCode = 'empty';
+      payLabel = 'Sem gastos';
+      payClass = 'status-future';
+    }
+  } else if (cycleCode === 'future') {
+    payCode = 'future';
+    payLabel = totalAmount > 0 ? 'Prevista' : 'Sem gastos';
+    payClass = 'status-future';
+  }
+
+  let shortLabel = cycleLabel;
+  if (paid) shortLabel = `${cycleLabel} • Paga`;
+  else if (isOverdue) shortLabel = `${cycleLabel} • Vencida`;
+  else if (isClosed && totalAmount > 0) shortLabel = `${cycleLabel} • Pendente`;
+
+  let message = '';
+  let bannerClass = payClass;
+
   if (paid) {
     const paidDate = getInvoicePaidDate(card.id, mKey);
-    const msg = paidDate
-      ? `Fatura paga em ${formatDateBR(paidDate)} • Fechou em ${formatDateBR(win.closingDate)}`
-      : `Fatura paga • Fechou em ${formatDateBR(win.closingDate)}`;
-    return { code: 'paid', label: 'Paga', pillClass: 'status-paid', message: msg, win };
-  }
-
-  if (todayStr > win.dueDate && totalAmount > 0) {
-    return {
-      code: 'overdue',
-      label: 'Vencida',
-      pillClass: 'status-overdue',
-      message: `Fatura fechada em ${formatDateBR(win.closingDate)} • Venceu em ${formatDateBR(win.dueDate)}`,
-      win
-    };
-  }
-
-  if (todayStr >= win.closingDate) {
-    const closedToday = todayStr === win.closingDate;
-    const msg = closedToday
-      ? `Fatura fechada hoje (${formatDateBR(win.closingDate)}) • Vence em ${formatDateBR(win.dueDate)}`
-      : `Fatura fechada em ${formatDateBR(win.closingDate)} • Vence em ${formatDateBR(win.dueDate)}`;
-    return {
-      code: 'closed',
-      label: 'Fechada',
-      pillClass: 'status-closed',
-      message: msg,
-      win
-    };
-  }
-
-  if (todayStr >= win.startDate && todayStr < win.closingDate) {
+    const paidPart = paidDate ? `Paga em ${formatDateBR(paidDate)}` : 'Fatura paga';
+    message = isClosed
+      ? `Fatura fechada em ${formatDateBR(win.closingDate)} • ${paidPart}`
+      : `${cycleLabel} • ${paidPart}`;
+  } else if (isOverdue) {
+    message = `Fatura fechada em ${formatDateBR(win.closingDate)} • Pagamento pendente (venceu em ${formatDateBR(win.dueDate)})`;
+  } else if (isClosed) {
+    const closedText = todayStr === win.closingDate
+      ? `Fatura fechada hoje (${formatDateBR(win.closingDate)})`
+      : `Fatura fechada em ${formatDateBR(win.closingDate)}`;
+    message = totalAmount > 0
+      ? `${closedText} • Pagamento pendente até ${formatDateBR(win.dueDate)}`
+      : `${closedText} • Sem lançamentos pendentes`;
+    if (totalAmount === 0) bannerClass = 'status-closed';
+  } else if (isOpen) {
     const daysLeft = diffDaysISO(todayStr, win.closingDate);
     const closeInfo = daysLeft === 1 ? 'Fecha amanhã' : `Fecha em ${daysLeft} dias`;
-    return {
-      code: 'open',
-      label: 'Aberta',
-      pillClass: 'status-open',
-      message: `Fatura aberta • ${closeInfo} (${formatDateBR(win.closingDate)})`,
-      win
-    };
+    message = `Fatura aberta • ${closeInfo} (${formatDateBR(win.closingDate)})`;
+  } else {
+    message = `Fatura futura • Ciclo de ${formatDateBR(win.startDate)} a ${formatDateBR(win.closingDate)}`;
   }
 
   return {
-    code: 'future',
-    label: 'Futura',
-    pillClass: 'status-future',
-    message: `Fatura futura • Ciclo de ${formatDateBR(win.startDate)} a ${formatDateBR(win.closingDate)}`,
+    cycleCode,
+    cycleLabel,
+    cycleClass,
+    payCode,
+    payLabel,
+    payClass,
+    shortLabel,
+    bannerClass,
+    message,
+    isPaid: paid,
     win
   };
 }
@@ -373,7 +456,7 @@ async function loadAllFromDB() {
   }
 }
 
-// Montar todos os itens do mês
+// Montar itens do mês
 function getMonthItems(year, month) {
   const mKey = getMonthKey(year, month);
 
@@ -586,7 +669,7 @@ function renderOverviewScreen(items) {
             <span class="dot" style="background:${card.color}"></span>
             <span>${escapeHtml(card.name)}</span>
           </div>
-          <span class="status-pill ${status.pillClass}">${status.label}</span>
+          <span class="status-pill ${status.payClass}">${status.shortLabel}</span>
         </div>
         <div class="split-value" style="margin-top:8px;">${formatBRL(used)}</div>
         <div class="split-sub">Fecha ${formatDateBR(status.win.closingDate)} • Vence ${formatDateBR(status.win.dueDate)}</div>
@@ -761,7 +844,7 @@ function renderCardsScreen(items, mKey) {
            style="background:${card.color};" data-select-card="${card.id}">
         <div class="cc-top">
           <span class="cc-name">${escapeHtml(card.name)}</span>
-          <span class="cc-status-pill">${status.label}</span>
+          <span class="cc-status-pill">${status.shortLabel}</span>
         </div>
         <div>
           <div class="cc-amount-label">Fatura ${formatMonthShort(mKey)}</div>
@@ -800,17 +883,18 @@ function renderCardsScreen(items, mKey) {
       const thisCardItems = cardItems.filter((i) => i.cardId === c.id);
       const total = thisCardItems.reduce((acc, i) => acc + i.amount, 0);
       const status = getInvoiceStatus(c, viewYear, viewMonth, total);
-      const paid = status.code === 'paid';
+      const paid = status.isPaid;
 
       return `
         <div class="mini-invoice-row" data-focus-card="${c.id}">
           <div>
-            <div style="display:flex; align-items:center; gap:7px;">
+            <div class="status-pills-group">
               <span class="dot" style="background:${c.color}"></span>
               <strong style="font-size:0.9rem;">${escapeHtml(c.name)}</strong>
-              <span class="status-pill ${status.pillClass}">${status.label}</span>
+              <span class="status-pill ${status.cycleClass}">${status.cycleLabel}</span>
+              <span class="status-pill ${status.payClass}">${status.payLabel}</span>
             </div>
-            <div class="split-sub">${status.message}</div>
+            <div class="split-sub" style="margin-top:3px;">${status.message}</div>
           </div>
           <div style="display:flex; align-items:center; gap:10px;">
             <strong style="font-size:0.95rem;">${formatBRL(total)}</strong>
@@ -839,7 +923,7 @@ function renderCardsScreen(items, mKey) {
     filteredItems = cardItems.filter((i) => i.cardId === card.id);
     const total = filteredItems.reduce((acc, i) => acc + i.amount, 0);
     const status = getInvoiceStatus(card, viewYear, viewMonth, total);
-    const paid = status.code === 'paid';
+    const paid = status.isPaid;
     const committed = getCardCommittedAmount(card);
 
     const subsTotal = filteredItems.filter((i) => i.type === 'subscription').reduce((a, i) => a + i.amount, 0);
@@ -850,12 +934,13 @@ function renderCardsScreen(items, mKey) {
       <div class="invoice-detail-card">
         <div class="invoice-detail-head">
           <div>
-            <div style="display:flex; align-items:center; gap:8px;">
+            <div class="status-pills-group">
               <span class="dot" style="background:${card.color}"></span>
               <span class="section-title">${escapeHtml(card.name)}</span>
-              <span class="status-pill ${status.pillClass}">${status.label}</span>
+              <span class="status-pill ${status.cycleClass}">${status.cycleLabel}</span>
+              <span class="status-pill ${status.payClass}">${status.payLabel}</span>
             </div>
-            <div class="split-sub" style="margin-top:4px;">
+            <div class="split-sub" style="margin-top:5px;">
               <button class="link-btn" id="showAllCardsBtn">← Ver todos os cartões</button>
             </div>
           </div>
@@ -869,7 +954,7 @@ function renderCardsScreen(items, mKey) {
           </div>
         </div>
 
-        <div class="invoice-status-banner ${status.pillClass}">
+        <div class="invoice-status-banner ${status.bannerClass}">
           <span>${status.message}</span>
         </div>
 
@@ -1489,6 +1574,24 @@ settingsModal.addEventListener('click', (e) => {
   if (e.target === settingsModal) settingsModal.classList.remove('open');
 });
 
+document.getElementById('checkUpdateBtn').addEventListener('click', async () => {
+  if (!swRegistration) {
+    showToast(`Versão ${APP_VERSION} ativa`);
+    return;
+  }
+  showToast('Verificando atualização...');
+  try {
+    await swRegistration.update();
+    if (swRegistration.waiting) {
+      swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    } else if (!swRegistration.installing) {
+      showToast(`App já está atualizado (${APP_VERSION})`);
+    }
+  } catch {
+    showToast('Sem conexão para verificar');
+  }
+});
+
 document.getElementById('exportBtn').addEventListener('click', async () => {
   const dump = await exportDatabase();
   const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
@@ -1579,6 +1682,7 @@ document.getElementById('clearAllBtn').addEventListener('click', async () => {
 // Inicialização
 (async function init() {
   initTheme();
+  setupServiceWorker();
   await loadAllFromDB();
   render();
 })();
