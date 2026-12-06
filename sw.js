@@ -1,4 +1,4 @@
-const CACHE_NAME = 'financa-minimal-v7';
+const CACHE_NAME = 'financa-minimal-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -39,7 +39,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first para garantir atualizações imediatas quando online e fallback offline no cache
   event.respondWith(
     fetch(new Request(event.request.url, { cache: 'no-cache' }))
       .then((networkResponse) => {
