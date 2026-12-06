@@ -88,6 +88,12 @@ function addDaysISO(dateStr, days) {
   return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
 }
 
+function diffDaysISO(fromISO, toISO) {
+  const [y1, m1, d1] = fromISO.split('-').map(Number);
+  const [y2, m2, d2] = toISO.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+}
+
 function formatDateBR(dateStr) {
   const [, m, d] = dateStr.split('-');
   return `${d}/${m}`;
@@ -149,12 +155,10 @@ function getInvoicePaidDate(cardId, mKey) {
   return val && typeof val === 'object' ? val.paidAt : null;
 }
 
-// Retorna a janela de compras [startDate, closingDate] e vencimento [dueDate] da fatura que vence em (dueYear, dueMonth)
 function getInvoiceWindow(dueYear, dueMonth, rawCard) {
   const card = normalizeCard(rawCard);
   const { closingDay, dueDay } = card;
 
-  // Se vencimento > fechamento, fecha no mesmo mês; senão, fecha no mês anterior
   const closeRef = dueDay > closingDay
     ? { year: dueYear, month: dueMonth }
     : addMonths(dueYear, dueMonth, -1);
@@ -169,14 +173,12 @@ function getInvoiceWindow(dueYear, dueMonth, rawCard) {
   return { startDate, closingDate, dueDate, closingDay, dueDay, bestBuyDay };
 }
 
-// Calcula em qual fatura (YYYY-MM do vencimento) uma compra na data purchaseDateStr entra
 function getInvoiceMonthForPurchase(purchaseDateStr, rawCard) {
   const card = normalizeCard(rawCard);
   const [y, m, d] = purchaseDateStr.split('-').map(Number);
   const maxDayInMonth = new Date(y, m, 0).getDate();
   const effectiveClosing = Math.min(card.closingDay, maxDayInMonth);
 
-  // Movimentações feitas APÓS a data de fechamento entram no ciclo do mês seguinte
   const closeOffset = d > effectiveClosing ? 1 : 0;
   const dueOffset = card.dueDay > card.closingDay ? 0 : 1;
 
@@ -184,7 +186,6 @@ function getInvoiceMonthForPurchase(purchaseDateStr, rawCard) {
   return getMonthKey(target.year, target.month);
 }
 
-// Determina o mês da fatura para uma transação de cartão (incluindo parcelas)
 function getTransactionInvoiceMonth(tx) {
   const card = getCardById(tx.cardId);
   const baseDate = tx.purchaseDate || tx.date;
@@ -193,7 +194,7 @@ function getTransactionInvoiceMonth(tx) {
   return offset === 0 ? baseInvMonth : addMonthsKey(baseInvMonth, offset);
 }
 
-// Status da fatura relativa à data atual
+// Status da fatura conforme data de fechamento e vencimento
 function getInvoiceStatus(card, dueYear, dueMonth, totalAmount) {
   const mKey = getMonthKey(dueYear, dueMonth);
   const win = getInvoiceWindow(dueYear, dueMonth, card);
@@ -201,27 +202,63 @@ function getInvoiceStatus(card, dueYear, dueMonth, totalAmount) {
   const todayStr = todayISO();
 
   if (paid) {
-    return { code: 'paid', label: 'Paga', pillClass: 'status-paid', win };
+    const paidDate = getInvoicePaidDate(card.id, mKey);
+    const msg = paidDate
+      ? `Fatura paga em ${formatDateBR(paidDate)} • Fechou em ${formatDateBR(win.closingDate)}`
+      : `Fatura paga • Fechou em ${formatDateBR(win.closingDate)}`;
+    return { code: 'paid', label: 'Paga', pillClass: 'status-paid', message: msg, win };
   }
+
   if (todayStr > win.dueDate && totalAmount > 0) {
-    return { code: 'overdue', label: 'Vencida', pillClass: 'status-overdue', win };
+    return {
+      code: 'overdue',
+      label: 'Vencida',
+      pillClass: 'status-overdue',
+      message: `Fatura fechada em ${formatDateBR(win.closingDate)} • Venceu em ${formatDateBR(win.dueDate)}`,
+      win
+    };
   }
-  if (todayStr > win.closingDate) {
-    return { code: 'closed', label: 'Fechada', pillClass: 'status-closed', win };
+
+  if (todayStr >= win.closingDate) {
+    const closedToday = todayStr === win.closingDate;
+    const msg = closedToday
+      ? `Fatura fechada hoje (${formatDateBR(win.closingDate)}) • Vence em ${formatDateBR(win.dueDate)}`
+      : `Fatura fechada em ${formatDateBR(win.closingDate)} • Vence em ${formatDateBR(win.dueDate)}`;
+    return {
+      code: 'closed',
+      label: 'Fechada',
+      pillClass: 'status-closed',
+      message: msg,
+      win
+    };
   }
-  if (todayStr >= win.startDate && todayStr <= win.closingDate) {
-    return { code: 'open', label: 'Aberta', pillClass: 'status-open', win };
+
+  if (todayStr >= win.startDate && todayStr < win.closingDate) {
+    const daysLeft = diffDaysISO(todayStr, win.closingDate);
+    const closeInfo = daysLeft === 1 ? 'Fecha amanhã' : `Fecha em ${daysLeft} dias`;
+    return {
+      code: 'open',
+      label: 'Aberta',
+      pillClass: 'status-open',
+      message: `Fatura aberta • ${closeInfo} (${formatDateBR(win.closingDate)})`,
+      win
+    };
   }
-  return { code: 'future', label: 'Futura', pillClass: 'status-future', win };
+
+  return {
+    code: 'future',
+    label: 'Futura',
+    pillClass: 'status-future',
+    message: `Fatura futura • Ciclo de ${formatDateBR(win.startDate)} a ${formatDateBR(win.closingDate)}`,
+    win
+  };
 }
 
-// Limite comprometido real (considera faturas em aberto + parcelas futuras ainda não pagas)
 function getCardCommittedAmount(rawCard) {
   const card = normalizeCard(rawCard);
   const currMonthKey = getMonthKey(today.getFullYear(), today.getMonth());
   let total = 0;
 
-  // 1. Transações avulsas e parcelas futuras não pagas
   for (const tx of state.transactions) {
     if (tx.type === 'income' || tx.paymentMethod !== 'credit_card') continue;
     if ((tx.cardId || state.cards[0]?.id) !== card.id) continue;
@@ -231,15 +268,13 @@ function getCardCommittedAmount(rawCard) {
     }
   }
 
-  // 2. Assinaturas/recorrências que já caíram na fatura atualmente aberta (ou vencendo no mês atual) se não paga
   const openMonthsToCheck = [currMonthKey, addMonthsKey(currMonthKey, 1)];
   for (const mKey of openMonthsToCheck) {
     if (isInvoicePaid(card.id, mKey)) continue;
     const [y, m] = mKey.split('-').map(Number);
     const win = getInvoiceWindow(y, m - 1, card);
     const todayStr = todayISO();
-    // Apenas se já começou o ciclo ou é a fatura do mês atual
-    if (mKey === currMonthKey || (todayStr >= win.startDate && todayStr <= win.closingDate)) {
+    if (mKey === currMonthKey || (todayStr >= win.startDate && todayStr < win.closingDate)) {
       const recItems = getCardRecurringForInvoice(card, y, m - 1);
       total += recItems.reduce((acc, r) => acc + r.amount, 0);
     }
@@ -248,7 +283,6 @@ function getCardCommittedAmount(rawCard) {
   return total;
 }
 
-// Recorrências (assinaturas/contas fixas) de cartão cujo dia de cobrança cai dentro da janela [startDate, closingDate]
 function getCardRecurringForInvoice(rawCard, dueYear, dueMonth) {
   const card = normalizeCard(rawCard);
   const win = getInvoiceWindow(dueYear, dueMonth, card);
@@ -339,11 +373,10 @@ async function loadAllFromDB() {
   }
 }
 
-// Montar todos os itens que pertencem ao mês visualizado (mKey)
+// Montar todos os itens do mês
 function getMonthItems(year, month) {
   const mKey = getMonthKey(year, month);
 
-  // 1. Transações avulsas e parcelas
   const singles = state.transactions
     .filter((t) => {
       if (t.type !== 'income' && t.paymentMethod === 'credit_card') {
@@ -365,7 +398,6 @@ function getMonthItems(year, month) {
       };
     });
 
-  // 2. Recorrências diretas (Receitas fixas, Contas fixas fora do cartão)
   const directRecurrings = state.recurring
     .filter((r) => {
       const isCard = r.type !== 'income' && r.paymentMethod === 'credit_card';
@@ -386,7 +418,6 @@ function getMonthItems(year, month) {
       isPaid: !!state.recurringPaid[`${r.id}_${mKey}`]
     }));
 
-  // 3. Recorrências de cartão (calculadas pela janela de fechamento de cada cartão)
   const cardRecurrings = state.cards.flatMap((card) =>
     getCardRecurringForInvoice(card, year, month).map((r) => ({
       ...r,
@@ -398,7 +429,7 @@ function getMonthItems(year, month) {
     .sort((a, b) => a.displayDate.localeCompare(b.displayDate));
 }
 
-// Renderizador de Lista Reutilizável
+// Lista Reutilizável
 function buildItemListHTML(items, emptyText = 'Nenhum lançamento neste período.') {
   if (items.length === 0) {
     return `
@@ -515,13 +546,13 @@ function render() {
   const mKey = getMonthKey(viewYear, viewMonth);
   const items = getMonthItems(viewYear, viewMonth);
 
-  if (activeScreen === 'overview') renderOverviewScreen(items, mKey);
+  if (activeScreen === 'overview') renderOverviewScreen(items);
   else if (activeScreen === 'transactions') renderTransactionsScreen(items);
   else if (activeScreen === 'cards') renderCardsScreen(items, mKey);
 }
 
 // TELA 1: VISÃO GERAL
-function renderOverviewScreen(items, mKey) {
+function renderOverviewScreen(items) {
   const container = document.getElementById('screen-overview');
   const incomeItems = items.filter((i) => i.type === 'income');
   const expenseItems = items.filter((i) => i.type !== 'income');
@@ -558,7 +589,7 @@ function renderOverviewScreen(items, mKey) {
           <span class="status-pill ${status.pillClass}">${status.label}</span>
         </div>
         <div class="split-value" style="margin-top:8px;">${formatBRL(used)}</div>
-        <div class="split-sub">Vence ${formatDateBR(status.win.dueDate)}</div>
+        <div class="split-sub">Fecha ${formatDateBR(status.win.closingDate)} • Vence ${formatDateBR(status.win.dueDate)}</div>
         ${card.limit > 0 ? `
           <div class="progress-track">
             <div class="progress-fill" style="width:${pct}%; background:${card.color}"></div>
@@ -710,7 +741,7 @@ function updateTransactionsList(items) {
   bindListEvents(listArea);
 }
 
-// TELA 3: CARTÕES
+// TELA 3: CARTÕES (FATURAS)
 function renderCardsScreen(items, mKey) {
   const container = document.getElementById('screen-cards');
   const cardItems = items.filter((i) => i.type !== 'income' && i.paymentMethod === 'credit_card');
@@ -779,7 +810,7 @@ function renderCardsScreen(items, mKey) {
               <strong style="font-size:0.9rem;">${escapeHtml(c.name)}</strong>
               <span class="status-pill ${status.pillClass}">${status.label}</span>
             </div>
-            <div class="split-sub">Fecha ${formatDateBR(status.win.closingDate)} • Vence ${formatDateBR(status.win.dueDate)}</div>
+            <div class="split-sub">${status.message}</div>
           </div>
           <div style="display:flex; align-items:center; gap:10px;">
             <strong style="font-size:0.95rem;">${formatBRL(total)}</strong>
@@ -809,10 +840,8 @@ function renderCardsScreen(items, mKey) {
     const total = filteredItems.reduce((acc, i) => acc + i.amount, 0);
     const status = getInvoiceStatus(card, viewYear, viewMonth, total);
     const paid = status.code === 'paid';
-    const paidDate = getInvoicePaidDate(card.id, mKey);
     const committed = getCardCommittedAmount(card);
 
-    // Composição da fatura
     const subsTotal = filteredItems.filter((i) => i.type === 'subscription').reduce((a, i) => a + i.amount, 0);
     const instTotal = filteredItems.filter((i) => !!i.installmentLabel).reduce((a, i) => a + i.amount, 0);
     const spotTotal = total - subsTotal - instTotal;
@@ -827,7 +856,6 @@ function renderCardsScreen(items, mKey) {
               <span class="status-pill ${status.pillClass}">${status.label}</span>
             </div>
             <div class="split-sub" style="margin-top:4px;">
-              ${paid && paidDate ? `Paga em ${formatDateBR(paidDate)} • ` : ''}
               <button class="link-btn" id="showAllCardsBtn">← Ver todos os cartões</button>
             </div>
           </div>
@@ -839,6 +867,10 @@ function renderCardsScreen(items, mKey) {
               ${paid ? 'Reabrir Fatura' : 'Pagar Fatura'}
             </button>
           </div>
+        </div>
+
+        <div class="invoice-status-banner ${status.pillClass}">
+          <span>${status.message}</span>
         </div>
 
         <div class="invoice-dates-grid">
@@ -1102,7 +1134,6 @@ function openNewModal() {
   if (activeScreen === 'transactions' && txFilter !== 'all') defaultType = txFilter;
   else if (activeScreen === 'cards') defaultType = 'purchase';
 
-  // Data padrão inteligente: se estiver vendo o mês atual, usa hoje; se estiver em outro mês, dia 1 ou hoje clamped
   entryDateInput.value = getMonthKey(viewYear, viewMonth) === getMonthKey(today.getFullYear(), today.getMonth())
     ? todayISO()
     : clampedDate(viewYear, viewMonth, today.getDate());
@@ -1494,7 +1525,6 @@ document.getElementById('loadSampleBtn').addEventListener('click', async () => {
   const prev = addMonths(viewYear, viewMonth, -1);
   const prevMonth = getMonthKey(prev.year, prev.month);
 
-  // Exemplo demonstrando fechamento dia 28 / vencimento dia 5 (Nubank) e fechamento dia 3 / vencimento dia 10 (Inter)
   const sampleCards = [
     { id: 'c_nubank', name: 'Nubank', limit: 3500, closingDay: 28, dueDay: 5, color: '#8b5cf6' },
     { id: 'c_inter', name: 'Inter', limit: 2000, closingDay: 3, dueDay: 10, color: '#f97316' }
@@ -1510,9 +1540,9 @@ document.getElementById('loadSampleBtn').addEventListener('click', async () => {
   ];
 
   const compraNubankAntes = clampedDate(prev.year, prev.month, 20);
-  const compraNubankDepois = clampedDate(viewYear, viewMonth, 2); // cai na fatura do mês seguinte
+  const compraNubankDepois = clampedDate(viewYear, viewMonth, 2);
   const compraInterAntes = clampedDate(viewYear, viewMonth, 2);
-  const compraInterDepois = clampedDate(viewYear, viewMonth, 6);   // após dia 3 -> vai pro próximo mês
+  const compraInterDepois = clampedDate(viewYear, viewMonth, 6);
 
   const sampleTx = [
     { id: uid(), title: 'Freela Design', amount: 650.00, type: 'income', paymentMethod: 'account', cardId: null, purchaseDate: clampedDate(viewYear, viewMonth, 20), date: clampedDate(viewYear, viewMonth, 20), paid: false },
