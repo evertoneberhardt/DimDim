@@ -945,3 +945,20 @@ body {
 }
 
 .progress-fill { height: 100%; border-radius: 999px; }
+.invoice-status-banner {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.invoice-status-banner.status-open { background: var(--blue-bg); color: var(--blue); }
+.invoice-status-banner.status-closed { background: var(--amber-bg); color: var(--amber); }
+.invoice-status-banner.status-overdue { background: var(--red-bg); color: var(--red); }
+.invoice-status-banner.status-paid { background: var(--green-bg); color: var(--green); }
+.invoice-status-banner.status-future { background: var(--surface-alt); color: var(--muted); }
