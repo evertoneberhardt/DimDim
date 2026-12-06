@@ -269,7 +269,7 @@ body {
 .overview-cards-row::-webkit-scrollbar { display: none; }
 
 .overview-card-tile {
-  min-width: 172px;
+  min-width: 184px;
   flex: 1;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -281,6 +281,23 @@ body {
 }
 
 .overview-card-tile:active { transform: scale(0.98); }
+
+/* Status Badges de Fatura */
+.status-pill {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.status-open { background: var(--blue-bg); color: var(--blue); }
+.status-closed { background: var(--amber-bg); color: var(--amber); }
+.status-overdue { background: var(--red-bg); color: var(--red); }
+.status-paid { background: var(--green-bg); color: var(--green); }
+.status-future { background: var(--surface-alt); color: var(--muted); }
 
 /* Movimentações */
 .search-box {
@@ -364,7 +381,7 @@ body {
 .cards-carousel::-webkit-scrollbar { display: none; }
 
 .credit-card-visual {
-  min-width: 256px;
+  min-width: 262px;
   border-radius: 20px;
   padding: 18px;
   color: #ffffff;
@@ -372,7 +389,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 152px;
+  min-height: 160px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
   transition: transform 0.15s, opacity 0.15s, box-shadow 0.15s;
@@ -394,18 +411,18 @@ body {
   gap: 8px;
 }
 
-.cc-name { font-size: 0.96rem; font-weight: 700; }
+.cc-name { font-size: 0.98rem; font-weight: 700; }
 
 .cc-status-pill {
   font-size: 0.68rem;
   font-weight: 700;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.24);
 }
 
-.cc-amount-label { font-size: 0.7rem; opacity: 0.85; margin-top: 12px; }
-.cc-amount { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.03em; }
+.cc-amount-label { font-size: 0.7rem; opacity: 0.85; margin-top: 10px; }
+.cc-amount { font-size: 1.48rem; font-weight: 800; letter-spacing: -0.03em; }
 .cc-footer { margin-top: 12px; }
 
 .cc-bar-track {
@@ -422,7 +439,7 @@ body {
   display: flex;
   justify-content: space-between;
   font-size: 0.7rem;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .add-card-tile {
@@ -439,21 +456,83 @@ body {
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  min-height: 152px;
+  min-height: 160px;
   padding: 12px;
 }
 
-.card-action-bar {
+/* Painel Detalhado da Fatura */
+.invoice-detail-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 13px 15px;
+  padding: 15px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+
+.invoice-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.invoice-dates-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+
+.invoice-date-cell span {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.invoice-date-cell strong {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.invoice-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.invoice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.all-cards-invoice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.mini-invoice-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
-  box-shadow: var(--shadow);
+  cursor: pointer;
 }
 
 /* Lista de Lançamentos */
@@ -760,6 +839,17 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+.hint-pill {
+  font-size: 0.76rem;
+  color: var(--text);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  line-height: 1.35;
 }
 
 /* Seletor 2x2 de Tipo de Movimentação */

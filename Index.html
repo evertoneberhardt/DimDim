@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#171717" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Finança Minimal</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-header">
+      <div class="header-top-row">
+        <div>
+          <div class="brand">Finança Minimal</div>
+          <h1 class="screen-title" id="screenTitle">Visão Geral</h1>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" id="themeToggle" title="Alternar tema" aria-label="Alternar tema">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          </button>
+          <button class="icon-btn" id="settingsBtn" title="Configurações" aria-label="Configurações">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="month-nav">
+        <button class="nav-arrow" id="prevMonth" aria-label="Mês anterior">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <span class="month-label" id="monthLabel"></span>
+        <button class="nav-arrow" id="nextMonth" aria-label="Próximo mês">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="screen active" id="screen-overview"></section>
+      <section class="screen" id="screen-transactions"></section>
+      <section class="screen" id="screen-cards"></section>
+    </main>
+  </div>
+
+  <!-- FAB (+) -->
+  <button class="fab" id="addBtn" aria-label="Nova movimentação" title="Nova movimentação">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <!-- Navegação Inferior -->
+  <nav class="bottom-nav" aria-label="Navegação principal">
+    <button class="nav-item active" data-screen="overview">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+      <span>Visão Geral</span>
+    </button>
+    <button class="nav-item" data-screen="transactions">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+      <span>Movimentações</span>
+    </button>
+    <button class="nav-item" data-screen="cards">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+      <span>Cartões</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Modal Nova/Editar Movimentação -->
+  <div class="modal-backdrop" id="entryModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="entryModalTitle">Nova Movimentação</div>
+        <button class="icon-btn" id="closeEntryModal" aria-label="Fechar">&#10005;</button>
+      </div>
+
+      <form id="entryForm">
+        <input type="hidden" id="entryId" />
+        <input type="hidden" id="entryKind" />
+        <input type="hidden" id="entryGroupId" />
+
+        <div class="form-group" id="typeSelectorGroup">
+          <span class="form-label">Escolha o tipo</span>
+          <div class="type-grid" id="typeGrid">
+            <button type="button" class="type-option" data-type="income">
+              <span class="type-icon income">↑</span>
+              <span>Receita</span>
+            </button>
+            <button type="button" class="type-option active" data-type="bill">
+              <span class="type-icon bill">≡</span>
+              <span>Conta a Pagar</span>
+            </button>
+            <button type="button" class="type-option" data-type="purchase">
+              <span class="type-icon purchase">◈</span>
+              <span>Compra</span>
+            </button>
+            <button type="button" class="type-option" data-type="subscription">
+              <span class="type-icon subscription">↻</span>
+              <span>Assinatura</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="entryTitle">Descrição</label>
+          <input type="text" id="entryTitle" class="form-input" placeholder="Ex: Salário, Aluguel, Mercado..." required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="entryAmount">Valor (R$)</label>
+            <input type="number" step="0.01" min="0.01" inputmode="decimal" id="entryAmount" class="form-input" placeholder="0,00" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="entryDate" id="entryDateLabel">Vencimento</label>
+            <input type="date" id="entryDate" class="form-input" required />
+          </div>
+        </div>
+
+        <div class="form-row" id="paymentFieldsRow">
+          <div class="form-group">
+            <label class="form-label" for="entryMethod">Forma de Pagamento</label>
+            <select id="entryMethod" class="form-select">
+              <option value="pix_debit">Conta / Pix / Débito</option>
+              <option value="credit_card">Cartão de Crédito</option>
+            </select>
+          </div>
+          <div class="form-group" id="entryCardGroup" style="display:none;">
+            <label class="form-label" for="entryCardId">Cartão</label>
+            <select id="entryCardId" class="form-select"></select>
+          </div>
+        </div>
+
+        <div class="form-group" id="installmentsGroup" style="display:none;">
+          <label class="form-label" for="entryInstallments">Parcelamento</label>
+          <select id="entryInstallments" class="form-select"></select>
+        </div>
+
+        <div class="hint-pill" id="invoicePreviewHint" style="display:none;"></div>
+
+        <div class="form-group" id="recurringGroup">
+          <label class="checkbox-row">
+            <input type="checkbox" id="entryFixed" />
+            <span id="recurringLabel">Conta fixa (repetir todo mês)</span>
+          </label>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" id="deleteEntryBtn" style="display:none;">Excluir</button>
+          <button type="button" class="btn btn-danger" id="deleteGroupBtn" style="display:none;">Excluir parcelas</button>
+          <button type="button" class="btn btn-outline" id="endRecurringBtn" style="display:none;">Encerrar aqui</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Cadastro/Edição de Cartão -->
+  <div class="modal-backdrop" id="cardModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="cardModalTitle">Novo Cartão</div>
+        <button class="icon-btn" id="closeCardModal" aria-label="Fechar">&#10005;</button>
+      </div>
+
+      <form id="cardForm">
+        <input type="hidden" id="cardIdInput" />
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="cardNameInput">Nome do Cartão</label>
+            <input type="text" id="cardNameInput" class="form-input" placeholder="Ex: Nubank, Itaú..." required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="cardLimitInput">Limite (R$)</label>
+            <input type="number" step="1" min="0" inputmode="decimal" id="cardLimitInput" class="form-input" placeholder="3000" required />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="cardClosingDayInput">Dia do Fechamento</label>
+            <input type="number" min="1" max="31" id="cardClosingDayInput" class="form-input" value="28" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="cardDueDayInput">Dia do Vencimento</label>
+            <input type="number" min="1" max="31" id="cardDueDayInput" class="form-input" value="5" required />
+          </div>
+        </div>
+
+        <div class="hint-pill" id="cardCycleHint"></div>
+
+        <div class="form-group" style="margin-top:14px;">
+          <span class="form-label">Cor do Cartão</span>
+          <div class="color-picker" id="cardColorPicker">
+            <button type="button" class="color-option selected" data-color="#171717" style="background:#171717;"></button>
+            <button type="button" class="color-option" data-color="#8b5cf6" style="background:#8b5cf6;"></button>
+            <button type="button" class="color-option" data-color="#f97316" style="background:#f97316;"></button>
+            <button type="button" class="color-option" data-color="#3b82f6" style="background:#3b82f6;"></button>
+            <button type="button" class="color-option" data-color="#10b981" style="background:#10b981;"></button>
+            <button type="button" class="color-option" data-color="#ef4444" style="background:#ef4444;"></button>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" id="deleteCardBtn" style="display:none;">Excluir</button>
+          <button type="submit" class="btn btn-primary">Salvar Cartão</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Configurações -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">Configurações</div>
+        <button class="icon-btn" id="closeSettingsModal" aria-label="Fechar">&#10005;</button>
+      </div>
+
+      <div class="form-group">
+        <div class="section-header-row">
+          <span class="form-label" style="margin:0;">Meus Cartões</span>
+          <button type="button" class="btn btn-outline btn-sm" id="addCardFromSettingsBtn">+ Novo Cartão</button>
+        </div>
+        <div class="cards-settings-list" id="cardsSettingsList"></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="form-group">
+        <span class="form-label">Banco de Dados Local (IndexedDB)</span>
+        <div class="settings-stack">
+          <button class="btn btn-outline" id="exportBtn">Exportar Backup (JSON)</button>
+          <label class="btn btn-outline" style="cursor:pointer;">
+            Importar Backup (JSON)
+            <input type="file" id="importInput" accept="application/json" style="display:none;" />
+          </label>
+          <button class="btn btn-outline" id="loadSampleBtn">Carregar Dados de Exemplo</button>
+          <button class="btn btn-danger" id="clearAllBtn">Apagar Banco de Dados</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'financa-minimal-v4';
+const CACHE_NAME = 'financa-minimal-v5';
 const ASSETS = [
   './',
   './index.html',
