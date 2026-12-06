@@ -1,0 +1,18 @@
+{
+  "name": "Finança Minimal",
+  "short_name": "Finança",
+  "description": "Controle financeiro pessoal simples e minimalista.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fafafa",
+  "theme_color": "#171717",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
