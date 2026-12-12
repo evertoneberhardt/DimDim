@@ -10,7 +10,7 @@
   --green: #10b981;
   --green-bg: rgba(16, 185, 129, 0.12);
   --amber: #f59e0b;
-  --amber-bg: rgba(245, 158, 11, 0.12);
+  --amber-bg: rgba(245, 158, 11, 0.14);
   --blue: #3b82f6;
   --blue-bg: rgba(59, 130, 246, 0.12);
   --purple: #8b5cf6;
@@ -48,6 +48,7 @@ body {
   color: var(--text);
   line-height: 1.4;
   transition: background-color 0.2s, color 0.2s;
+  overflow-x: hidden;
 }
 
 .hero-balance,
@@ -56,7 +57,8 @@ body {
 .item-amount,
 .tx-toolbar,
 .invoice-detail-head strong,
-.mini-invoice-row strong {
+.mini-invoice-row strong,
+.open-invoice-val {
   font-variant-numeric: tabular-nums;
 }
 
@@ -191,10 +193,27 @@ body {
   margin-bottom: 12px;
 }
 
+.hero-top-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .hero-label {
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--muted);
+}
+
+.hero-projected {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.hero-projected strong {
+  color: var(--text);
 }
 
 .hero-balance {
@@ -219,9 +238,19 @@ body {
 .hero-split {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 10px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
+}
+
+.split-col {
+  padding: 8px 10px;
+  border-radius: 12px;
+}
+
+.expense-highlight-col {
+  background: var(--amber-bg);
+  border: 1px solid rgba(245, 158, 11, 0.25);
 }
 
 .split-label {
@@ -234,7 +263,7 @@ body {
 }
 
 .split-value {
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 700;
   margin-top: 2px;
 }
@@ -263,6 +292,36 @@ body {
   border-radius: var(--radius);
   padding: 13px 14px;
   box-shadow: var(--shadow);
+}
+
+.open-invoices-kpi {
+  cursor: pointer;
+}
+
+/* Faturas abertas na Visão Geral */
+.open-invoices-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.open-invoice-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+
+.open-invoice-val {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--amber);
 }
 
 .alert-banner {
@@ -311,20 +370,14 @@ body {
 
 .link-btn:hover { color: var(--text); }
 
-/* Carrossel de Mini Cartões na Visão Geral */
+/* Grade de Cartões na Visão Geral (sem rolagem lateral) */
 .overview-cards-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
   gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: none;
 }
 
-.overview-cards-row::-webkit-scrollbar { display: none; }
-
 .overview-card-tile {
-  min-width: 184px;
-  flex: 1;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -391,16 +444,13 @@ body {
   font-family: inherit;
 }
 
+/* Filtros em quebra automática (sem rolagem lateral) */
 .filter-pills {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 4px;
   margin-bottom: 8px;
-  scrollbar-width: none;
 }
-
-.filter-pills::-webkit-scrollbar { display: none; }
 
 .pill-btn {
   background: var(--surface);
@@ -410,7 +460,6 @@ body {
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 600;
-  white-space: nowrap;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -436,20 +485,16 @@ body {
   flex-wrap: wrap;
 }
 
-/* Tela de Cartões */
+/* Grade de Cartões na Tela de Cartões (sem rolagem lateral) */
 .cards-carousel {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 12px;
-  overflow-x: auto;
-  padding: 4px 2px 10px;
   margin-bottom: 12px;
-  scrollbar-width: none;
 }
 
-.cards-carousel::-webkit-scrollbar { display: none; }
-
 .credit-card-visual {
-  min-width: 262px;
+  width: 100%;
   border-radius: 20px;
   padding: 18px;
   color: #ffffff;
@@ -457,15 +502,15 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 160px;
+  min-height: 152px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
   transition: transform 0.15s, opacity 0.15s, box-shadow 0.15s;
 }
 
 .credit-card-visual.dimmed {
-  opacity: 0.62;
-  transform: scale(0.97);
+  opacity: 0.65;
+  transform: scale(0.98);
 }
 
 .credit-card-visual.selected {
@@ -506,12 +551,14 @@ body {
 .cc-meta {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   font-size: 0.7rem;
   opacity: 0.92;
 }
 
 .add-card-tile {
-  min-width: 112px;
+  width: 100%;
   border-radius: 20px;
   border: 1.5px dashed var(--border);
   background: var(--surface);
@@ -524,8 +571,8 @@ body {
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  min-height: 160px;
-  padding: 12px;
+  min-height: 96px;
+  padding: 14px;
 }
 
 /* Painel Detalhado da Fatura */
@@ -990,7 +1037,7 @@ body {
   cursor: pointer;
 }
 
-.color-picker { display: flex; gap: 10px; padding-top: 4px; }
+.color-picker { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
 
 .color-option {
   width: 28px;

@@ -10,7 +10,7 @@ import {
   importDatabase
 } from './db.js';
 
-const APP_VERSION = 'v8';
+const APP_VERSION = 'v9';
 const THEME_KEY = 'financa_minimal_theme';
 let swRegistration = null;
 
@@ -358,16 +358,12 @@ function getCardCommittedAmount(rawCard) {
     }
   }
 
-  const openMonthsToCheck = [currMonthKey, addMonthsKey(currMonthKey, 1)];
-  const todayStr = todayISO();
-  for (const mKey of openMonthsToCheck) {
+  const monthsToCheck = [currMonthKey, addMonthsKey(currMonthKey, 1)];
+  for (const mKey of monthsToCheck) {
     if (isInvoicePaid(card.id, mKey)) continue;
     const [y, m] = mKey.split('-').map(Number);
-    const win = getInvoiceWindow(y, m - 1, card);
-    if (mKey === currMonthKey || (todayStr >= win.startDate && todayStr < win.closingDate)) {
-      const recItems = getCardRecurringForInvoice(card, y, m - 1);
-      total += recItems.reduce((acc, r) => acc + r.amount, 0);
-    }
+    const recItems = getCardRecurringForInvoice(card, y, m - 1);
+    total += recItems.reduce((acc, r) => acc + r.amount, 0);
   }
 
   return total;
@@ -446,14 +442,14 @@ async function loadAllFromDB() {
   state.cardPaidInvoices = cardPaidInvoices;
 
   if (state.cards.length === 0) {
-    const defaultCard = {
+    const defaultCard = normalizeCard({
       id: 'card_default',
       name: 'Cartão Principal',
       limit: 3000,
       closingDay: 28,
       dueDay: 5,
       color: '#171717'
-    };
+    });
     await putItem('cards', defaultCard);
     state.cards.push(defaultCard);
   }
@@ -653,24 +649,38 @@ function renderOverviewScreen(items, mKey) {
 
   const totalIncome = incomeItems.reduce((acc, i) => acc + i.amount, 0);
   const receivedIncome = incomeItems.filter((i) => i.isPaid).reduce((acc, i) => acc + i.amount, 0);
+  const pendingIncome = Math.max(0, totalIncome - receivedIncome);
 
   const totalExpense = expenseItems.reduce((acc, i) => acc + i.amount, 0);
+  const paidExpense = expenseItems.filter((i) => i.isPaid).reduce((acc, i) => acc + i.amount, 0);
   const pendingExpense = expenseItems.filter((i) => !i.isPaid).reduce((acc, i) => acc + i.amount, 0);
 
-  const balance = totalIncome - totalExpense;
+  // Saldo realizado (subtrai despesas pagas das receitas recebidas) e saldo previsto do mês
+  const realizedBalance = receivedIncome - paidExpense;
+  const projectedBalance = totalIncome - totalExpense;
+
   const totalFlow = totalIncome + totalExpense;
   const incPct = totalFlow > 0 ? Math.round((totalIncome / totalFlow) * 100) : 50;
   const expPct = totalFlow > 0 ? 100 - incPct : 50;
 
   const cardItems = expenseItems.filter((i) => i.paymentMethod === 'credit_card');
-  const cardTotal = cardItems.reduce((acc, i) => acc + i.amount, 0);
   const pendingItems = items.filter((i) => !i.isPaid && i.paymentMethod !== 'credit_card');
 
-  const invoiceAlerts = state.cards.map((card) => {
-    const used = cardItems.filter((i) => i.cardId === card.id).reduce((acc, i) => acc + i.amount, 0);
+  const cardSummaries = state.cards.map((card) => {
+    const used = cardItems
+      .filter((i) => i.cardId === card.id)
+      .reduce((acc, i) => acc + i.amount, 0);
     const status = getInvoiceStatus(card, viewYear, viewMonth, used);
-    return { card, used, status };
-  }).filter(({ used, status }) => !status.isPaid && used > 0 && (status.payCode === 'overdue' || status.payCode === 'pending'));
+    const isOpenInvoice = !status.isPaid && used > 0;
+    return { card, used, status, isOpenInvoice };
+  });
+
+  const openInvoices = cardSummaries.filter((c) => c.isOpenInvoice);
+  const openInvoicesTotal = openInvoices.reduce((acc, c) => acc + c.used, 0);
+
+  const invoiceAlerts = openInvoices.filter(
+    ({ status }) => status.payCode === 'overdue' || status.payCode === 'pending'
+  );
 
   const alertHtml = invoiceAlerts.length > 0 ? `
     <div class="alert-banner ${invoiceAlerts.some((x) => x.status.payCode === 'overdue') ? 'danger' : ''}" id="invoiceAlertBanner">
@@ -682,11 +692,30 @@ function renderOverviewScreen(items, mKey) {
     </div>
   ` : '';
 
-  const cardTilesHtml = state.cards.map((card) => {
-    const used = cardItems
-      .filter((i) => i.cardId === card.id)
-      .reduce((acc, i) => acc + i.amount, 0);
-    const status = getInvoiceStatus(card, viewYear, viewMonth, used);
+  const openInvoicesListHtml = openInvoices.length > 0
+    ? `
+      <div class="open-invoices-box">
+        ${openInvoices.map(({ card, used, status }) => `
+          <div class="open-invoice-item" data-jump-card="${card.id}">
+            <div>
+              <div class="status-pills-group">
+                <span class="dot" style="background:${card.color}"></span>
+                <strong>${escapeHtml(card.name)}</strong>
+                <span class="status-pill ${status.payClass}">${status.payLabel}</span>
+              </div>
+              <div class="split-sub">Fecha ${formatDateBR(status.win.closingDate)} • Vence ${formatDateBR(status.win.dueDate)}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="open-invoice-val">${formatBRL(used)}</div>
+              <button type="button" class="link-btn" data-overview-pay="${card.id}">Marcar paga</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `
+    : `<div class="split-sub" style="margin-top:6px;">Nenhuma fatura em aberto em ${formatMonthShort(mKey)}.</div>`;
+
+  const cardTilesHtml = cardSummaries.map(({ card, used, status }) => {
     const pct = card.limit > 0 ? Math.min(100, Math.round((used / card.limit) * 100)) : 0;
 
     return `
@@ -711,8 +740,11 @@ function renderOverviewScreen(items, mKey) {
 
   container.innerHTML = `
     <div class="hero-card">
-      <div class="hero-label">Saldo Previsto do Mês</div>
-      <div class="hero-balance ${balance > 0 ? 'val-green' : (balance < 0 ? 'val-red' : '')}">${formatBRL(balance)}</div>
+      <div class="hero-top-meta">
+        <span class="hero-label">Saldo Atual (Realizado)</span>
+        <span class="hero-projected">Previsto: <strong>${formatBRL(projectedBalance)}</strong></span>
+      </div>
+      <div class="hero-balance ${realizedBalance > 0 ? 'val-green' : (realizedBalance < 0 ? 'val-red' : '')}">${formatBRL(realizedBalance)}</div>
 
       <div class="ratio-bar">
         <div class="ratio-income" style="width:${incPct}%"></div>
@@ -720,15 +752,15 @@ function renderOverviewScreen(items, mKey) {
       </div>
 
       <div class="hero-split">
-        <div>
+        <div class="split-col">
           <div class="split-label"><span class="dot" style="background:var(--green)"></span> Receitas</div>
-          <div class="split-value val-green">${formatBRL(totalIncome)}</div>
-          <div class="split-sub">Recebido: ${formatBRL(receivedIncome)}</div>
+          <div class="split-value val-green">${formatBRL(receivedIncome)}</div>
+          <div class="split-sub">Previsto: ${formatBRL(totalIncome)} • A receber: ${formatBRL(pendingIncome)}</div>
         </div>
-        <div>
-          <div class="split-label"><span class="dot" style="background:var(--text)"></span> Despesas</div>
-          <div class="split-value">${formatBRL(totalExpense)}</div>
-          <div class="split-sub">A pagar: ${formatBRL(pendingExpense)}</div>
+        <div class="split-col expense-highlight-col">
+          <div class="split-label"><span class="dot" style="background:var(--amber)"></span> Despesas a pagar</div>
+          <div class="split-value ${pendingExpense > 0 ? 'val-amber' : ''}">${formatBRL(pendingExpense)}</div>
+          <div class="split-sub">Pago: ${formatBRL(paidExpense)} • Total: ${formatBRL(totalExpense)}</div>
         </div>
       </div>
     </div>
@@ -739,18 +771,26 @@ function renderOverviewScreen(items, mKey) {
       <div class="mini-kpi">
         <span class="split-label">Pendências Diretas</span>
         <div class="split-value val-amber">${pendingItems.length} ${pendingItems.length === 1 ? 'item' : 'itens'}</div>
-        <div class="split-sub">Contas e recebimentos</div>
+        <div class="split-sub">A pagar: ${formatBRL(pendingItems.filter((i) => i.type !== 'income').reduce((s, i) => s + i.amount, 0))}</div>
       </div>
-      <div class="mini-kpi">
-        <span class="split-label">Faturas (${formatMonthShort(mKey)})</span>
-        <div class="split-value">${formatBRL(cardTotal)}</div>
-        <div class="split-sub">${state.cards.length} ${state.cards.length === 1 ? 'cartão ativo' : 'cartões ativos'}</div>
+      <div class="mini-kpi open-invoices-kpi" id="openInvoicesKpi">
+        <span class="split-label">Faturas Abertas (${formatMonthShort(mKey)})</span>
+        <div class="split-value ${openInvoicesTotal > 0 ? 'val-amber' : ''}">${formatBRL(openInvoicesTotal)}</div>
+        <div class="split-sub">${openInvoices.length} ${openInvoices.length === 1 ? 'fatura aberta' : 'faturas abertas'}</div>
       </div>
     </div>
 
     <div class="section-block">
       <div class="section-header-row">
-        <span class="section-title">Faturas dos Cartões</span>
+        <span class="section-title">Faturas Abertas do Mês</span>
+        <button class="link-btn" id="goToCardsFromOpenBtn">Gerenciar →</button>
+      </div>
+      ${openInvoicesListHtml}
+    </div>
+
+    <div class="section-block">
+      <div class="section-header-row">
+        <span class="section-title">Cartões</span>
         <button class="link-btn" id="goToCardsBtn">Ver todos →</button>
       </div>
       <div class="overview-cards-row">${cardTilesHtml}</div>
@@ -772,6 +812,16 @@ function renderOverviewScreen(items, mKey) {
     switchScreen('cards');
   });
 
+  document.getElementById('openInvoicesKpi')?.addEventListener('click', () => {
+    selectedCardId = 'all';
+    switchScreen('cards');
+  });
+
+  document.getElementById('goToCardsFromOpenBtn')?.addEventListener('click', () => {
+    selectedCardId = 'all';
+    switchScreen('cards');
+  });
+
   document.getElementById('goToCardsBtn').addEventListener('click', () => {
     selectedCardId = 'all';
     switchScreen('cards');
@@ -779,9 +829,17 @@ function renderOverviewScreen(items, mKey) {
   document.getElementById('goToTxBtn').addEventListener('click', () => switchScreen('transactions'));
 
   container.querySelectorAll('[data-jump-card]').forEach((el) => {
-    el.addEventListener('click', () => {
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-overview-pay]')) return;
       selectedCardId = el.dataset.jumpCard;
       switchScreen('cards');
+    });
+  });
+
+  container.querySelectorAll('[data-overview-pay]').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await toggleCardInvoicePaid(btn.dataset.overviewPay, mKey);
     });
   });
 
@@ -866,7 +924,11 @@ function updateTransactionsList(items) {
 
   const incSum = filtered.filter((i) => i.type === 'income').reduce((acc, i) => acc + i.amount, 0);
   const expSum = filtered.filter((i) => i.type !== 'income').reduce((acc, i) => acc + i.amount, 0);
-  const netSum = incSum - expSum;
+  const incPaidSum = filtered.filter((i) => i.type === 'income' && i.isPaid).reduce((acc, i) => acc + i.amount, 0);
+  const expPaidSum = filtered.filter((i) => i.type !== 'income' && i.isPaid).reduce((acc, i) => acc + i.amount, 0);
+
+  const realizedNet = incPaidSum - expPaidSum;
+  const projectedNet = incSum - expSum;
   const absSum = filtered.reduce((acc, i) => acc + i.amount, 0);
 
   document.getElementById('txCountLabel').textContent =
@@ -874,7 +936,7 @@ function updateTransactionsList(items) {
 
   document.getElementById('txTotalLabel').textContent =
     txFilter === 'all'
-      ? `Saldo: ${formatBRL(netSum)} (Entr. ${formatBRL(incSum)} • Saíd. ${formatBRL(expSum)})`
+      ? `Atual: ${formatBRL(realizedNet)} • Previsto: ${formatBRL(projectedNet)}`
       : `Total: ${formatBRL(absSum)}`;
 
   const listArea = document.getElementById('txListArea');
@@ -969,7 +1031,7 @@ function renderCardsScreen(items, mKey) {
         <div class="invoice-detail-head" style="margin-bottom:0;">
           <div>
             <div class="section-title">Consolidado de Faturas</div>
-            <div class="split-sub">Em aberto neste mês: ${formatBRL(totalOpen)}</div>
+            <div class="split-sub">Em aberto neste mês: <strong>${formatBRL(totalOpen)}</strong></div>
           </div>
           <div style="font-size:1.15rem; font-weight:800;">${formatBRL(totalAll)}</div>
         </div>
