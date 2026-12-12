@@ -58,7 +58,7 @@ body {
 .tx-toolbar,
 .invoice-detail-head strong,
 .mini-invoice-row strong,
-.open-invoice-val {
+.overview-card-amount {
   font-variant-numeric: tabular-nums;
 }
 
@@ -254,12 +254,12 @@ body {
 }
 
 .split-label {
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   color: var(--muted);
   font-weight: 600;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .split-value {
@@ -298,32 +298,6 @@ body {
   cursor: pointer;
 }
 
-/* Faturas abertas na Visão Geral */
-.open-invoices-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.open-invoice-item {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 12px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  cursor: pointer;
-  box-shadow: var(--shadow);
-}
-
-.open-invoice-val {
-  font-size: 0.98rem;
-  font-weight: 800;
-  color: var(--amber);
-}
-
 .alert-banner {
   background: var(--amber-bg);
   border: 1px solid rgba(245, 158, 11, 0.28);
@@ -354,7 +328,7 @@ body {
 }
 
 .section-title {
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -370,30 +344,75 @@ body {
 
 .link-btn:hover { color: var(--text); }
 
-/* Grade de Cartões na Visão Geral (sem rolagem lateral) */
-.overview-cards-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
-  gap: 10px;
+/* Cartões na Visão Geral: um abaixo do outro ocupando toda largura */
+.overview-cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .overview-card-tile {
+  width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 13px;
+  border-radius: 18px;
+  padding: 16px;
   cursor: pointer;
   box-shadow: var(--shadow);
-  transition: transform 0.12s;
+  transition: transform 0.12s, border-color 0.15s;
 }
 
-.overview-card-tile:active { transform: scale(0.98); }
+.overview-card-tile:active { transform: scale(0.99); }
+
+.overview-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.overview-card-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.overview-card-amount {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-top: 8px;
+  color: var(--text);
+}
+
+.overview-card-subline {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+.overview-card-subline strong {
+  color: var(--text);
+}
+
+.overview-card-extra {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 0.74rem;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
 
 /* Status Badges de Fatura */
 .status-pill {
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 3px 8px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -444,7 +463,7 @@ body {
   font-family: inherit;
 }
 
-/* Filtros em quebra automática (sem rolagem lateral) */
+/* Filtros em quebra automática */
 .filter-pills {
   display: flex;
   flex-wrap: wrap;
@@ -485,12 +504,12 @@ body {
   flex-wrap: wrap;
 }
 
-/* Grade de Cartões na Tela de Cartões (sem rolagem lateral) */
+/* Cartões na Tela de Cartões: um abaixo do outro ocupando toda largura */
 .cards-carousel {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .credit-card-visual {
@@ -510,7 +529,7 @@ body {
 
 .credit-card-visual.dimmed {
   opacity: 0.65;
-  transform: scale(0.98);
+  transform: scale(0.99);
 }
 
 .credit-card-visual.selected {
@@ -559,19 +578,19 @@ body {
 
 .add-card-tile {
   width: 100%;
-  border-radius: 20px;
+  border-radius: 18px;
   border: 1.5px dashed var(--border);
   background: var(--surface);
   color: var(--muted);
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: 0.78rem;
+  gap: 8px;
+  font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  min-height: 96px;
+  min-height: 54px;
   padding: 14px;
 }
 
@@ -1075,7 +1094,7 @@ body {
   background: var(--surface-alt);
   border-radius: 999px;
   overflow: hidden;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .progress-fill { height: 100%; border-radius: 999px; }
