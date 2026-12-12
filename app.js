@@ -10,7 +10,7 @@ import {
   importDatabase
 } from './db.js';
 
-const APP_VERSION = 'v9';
+const APP_VERSION = 'v10';
 const THEME_KEY = 'financa_minimal_theme';
 let swRegistration = null;
 
@@ -117,6 +117,13 @@ function formatMonthShort(monthKey) {
   return new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' });
 }
 
+function formatMonthTitleShort(monthKey) {
+  const [y, m] = monthKey.split('-').map(Number);
+  const raw = new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' });
+  const clean = raw.replace(/\./g, '').replace(/\s+de\s+/i, '/').replace(/\s+/g, '/');
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
 function addMonths(year, month, offset) {
   const total = year * 12 + month + offset;
   return {
@@ -219,8 +226,9 @@ function getInvoiceWindow(dueYear, dueMonth, rawCard) {
   const startDate = addDaysISO(prevClosingDate, 1);
   const dueDate = clampedDate(dueYear, dueMonth, dueDay);
   const bestBuyDay = closingDay >= 31 ? 1 : closingDay + 1;
+  const bestBuyDate = clampedDate(closeRef.year, closeRef.month, bestBuyDay);
 
-  return { startDate, closingDate, dueDate, closingDay, dueDay, bestBuyDay };
+  return { startDate, closingDate, dueDate, closingDay, dueDay, bestBuyDay, bestBuyDate };
 }
 
 function getInvoiceMonthForPurchase(purchaseDateStr, rawCard) {
@@ -410,6 +418,13 @@ function getCardRecurringForInvoice(rawCard, dueYear, dueMonth) {
     }
   }
   return results;
+}
+
+function getCardInvoiceTotalForMonth(card, year, month, monthItemsCache = null) {
+  const items = monthItemsCache || getMonthItems(year, month);
+  return items
+    .filter((i) => i.type !== 'income' && i.paymentMethod === 'credit_card' && i.cardId === card.id)
+    .reduce((acc, i) => acc + i.amount, 0);
 }
 
 // Tema
@@ -655,7 +670,6 @@ function renderOverviewScreen(items, mKey) {
   const paidExpense = expenseItems.filter((i) => i.isPaid).reduce((acc, i) => acc + i.amount, 0);
   const pendingExpense = expenseItems.filter((i) => !i.isPaid).reduce((acc, i) => acc + i.amount, 0);
 
-  // Saldo realizado (subtrai despesas pagas das receitas recebidas) e saldo previsto do mês
   const realizedBalance = receivedIncome - paidExpense;
   const projectedBalance = totalIncome - totalExpense;
 
@@ -666,74 +680,124 @@ function renderOverviewScreen(items, mKey) {
   const cardItems = expenseItems.filter((i) => i.paymentMethod === 'credit_card');
   const pendingItems = items.filter((i) => !i.isPaid && i.paymentMethod !== 'credit_card');
 
+  const nextRef = addMonths(viewYear, viewMonth, 1);
+  const nextMKey = getMonthKey(nextRef.year, nextRef.month);
+  const nextMonthItems = getMonthItems(nextRef.year, nextRef.month);
+
   const cardSummaries = state.cards.map((card) => {
-    const used = cardItems
+    const currUsed = cardItems
       .filter((i) => i.cardId === card.id)
       .reduce((acc, i) => acc + i.amount, 0);
-    const status = getInvoiceStatus(card, viewYear, viewMonth, used);
-    const isOpenInvoice = !status.isPaid && used > 0;
-    return { card, used, status, isOpenInvoice };
+    const currStatus = getInvoiceStatus(card, viewYear, viewMonth, currUsed);
+    const showNextMonth = currStatus.cycleCode === 'closed' && currStatus.isPaid;
+
+    let displayedUsed = currUsed;
+    let displayedStatus = currStatus;
+    let displayedMonthKey = mKey;
+    let isNextMonthShown = false;
+
+    if (showNextMonth) {
+      displayedUsed = getCardInvoiceTotalForMonth(card, nextRef.year, nextRef.month, nextMonthItems);
+      displayedStatus = getInvoiceStatus(card, nextRef.year, nextRef.month, displayedUsed);
+      displayedMonthKey = nextMKey;
+      isNextMonthShown = true;
+    }
+
+    const committed = getCardCommittedAmount(card);
+    const available = Math.max(0, card.limit - committed);
+
+    return {
+      card,
+      currUsed,
+      currStatus,
+      displayedUsed,
+      displayedStatus,
+      displayedMonthKey,
+      isNextMonthShown,
+      committed,
+      available
+    };
   });
 
-  const openInvoices = cardSummaries.filter((c) => c.isOpenInvoice);
-  const openInvoicesTotal = openInvoices.reduce((acc, c) => acc + c.used, 0);
+  const openInvoicesCurr = cardSummaries.filter((c) => !c.currStatus.isPaid && c.currUsed > 0);
+  const openInvoicesTotal = openInvoicesCurr.reduce((acc, c) => acc + c.currUsed, 0);
 
-  const invoiceAlerts = openInvoices.filter(
-    ({ status }) => status.payCode === 'overdue' || status.payCode === 'pending'
+  const invoiceAlerts = openInvoicesCurr.filter(
+    ({ currStatus }) => currStatus.payCode === 'overdue' || currStatus.payCode === 'pending'
   );
 
   const alertHtml = invoiceAlerts.length > 0 ? `
-    <div class="alert-banner ${invoiceAlerts.some((x) => x.status.payCode === 'overdue') ? 'danger' : ''}" id="invoiceAlertBanner">
+    <div class="alert-banner ${invoiceAlerts.some((x) => x.currStatus.payCode === 'overdue') ? 'danger' : ''}" id="invoiceAlertBanner">
       <div>
         <strong>${invoiceAlerts.length === 1 ? 'Fatura exige atenção:' : `${invoiceAlerts.length} faturas exigem atenção:`}</strong>
-        ${invoiceAlerts.map((x) => `${escapeHtml(x.card.name)} (${x.status.payLabel.toLowerCase()} • ${formatBRL(x.used)})`).join(', ')}
+        ${invoiceAlerts.map((x) => `${escapeHtml(x.card.name)} (${x.currStatus.payLabel.toLowerCase()} • ${formatBRL(x.currUsed)})`).join(', ')}
       </div>
       <span style="font-weight:700; white-space:nowrap;">Ver →</span>
     </div>
   ` : '';
 
-  const openInvoicesListHtml = openInvoices.length > 0
-    ? `
-      <div class="open-invoices-box">
-        ${openInvoices.map(({ card, used, status }) => `
-          <div class="open-invoice-item" data-jump-card="${card.id}">
-            <div>
-              <div class="status-pills-group">
-                <span class="dot" style="background:${card.color}"></span>
-                <strong>${escapeHtml(card.name)}</strong>
-                <span class="status-pill ${status.payClass}">${status.payLabel}</span>
-              </div>
-              <div class="split-sub">Fecha ${formatDateBR(status.win.closingDate)} • Vence ${formatDateBR(status.win.dueDate)}</div>
-            </div>
-            <div style="text-align:right;">
-              <div class="open-invoice-val">${formatBRL(used)}</div>
-              <button type="button" class="link-btn" data-overview-pay="${card.id}">Marcar paga</button>
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    `
-    : `<div class="split-sub" style="margin-top:6px;">Nenhuma fatura em aberto em ${formatMonthShort(mKey)}.</div>`;
+  const cardTilesHtml = cardSummaries.map((info) => {
+    const {
+      card,
+      currStatus,
+      displayedUsed,
+      displayedStatus,
+      displayedMonthKey,
+      isNextMonthShown,
+      committed,
+      available
+    } = info;
 
-  const cardTilesHtml = cardSummaries.map(({ card, used, status }) => {
-    const pct = card.limit > 0 ? Math.min(100, Math.round((used / card.limit) * 100)) : 0;
+    const pct = card.limit > 0 ? Math.min(100, Math.round((committed / card.limit) * 100)) : 0;
+    const monthTitle = formatMonthTitleShort(displayedMonthKey);
+    const currMonthTitle = formatMonthTitleShort(mKey);
+
+    const pillText = isNextMonthShown
+      ? `Próxima Fatura: ${monthTitle} • ${displayedStatus.cycleLabel}`
+      : `${displayedStatus.cycleLabel} • ${monthTitle}`;
+
+    const secondaryLine = isNextMonthShown
+      ? `Fatura atual (${currMonthTitle}) ${currStatus.cycleLabel} • ${currStatus.payLabel} • Fecha ${formatDateBR(displayedStatus.win.closingDate)} • Vence ${formatDateBR(displayedStatus.win.dueDate)}`
+      : `Fecha ${formatDateBR(displayedStatus.win.closingDate)} • Vence ${formatDateBR(displayedStatus.win.dueDate)}`;
+
+    const extraMetaHtml = card.limit > 0
+      ? `
+        <div class="overview-card-extra">
+          <div>Limite: ${formatBRL(card.limit)} • Disp: ${formatBRL(available)}</div>
+          <div>Melhor dia: ${formatDateBR(displayedStatus.win.bestBuyDate)} • Fecha ${formatDateBR(displayedStatus.win.closingDate)} • Vence ${formatDateBR(displayedStatus.win.dueDate)}</div>
+        </div>
+      `
+      : `
+        <div class="overview-card-extra">
+          <div>Melhor dia: ${formatDateBR(displayedStatus.win.bestBuyDate)} • Fecha ${formatDateBR(displayedStatus.win.closingDate)} • Vence ${formatDateBR(displayedStatus.win.dueDate)}</div>
+        </div>
+      `;
 
     return `
-      <div class="overview-card-tile" data-jump-card="${card.id}">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+      <div class="overview-card-tile ${isNextMonthShown ? 'is-next-invoice' : ''}" data-jump-card="${card.id}">
+        <div class="overview-card-top">
           <div class="split-label">
             <span class="dot" style="background:${card.color}"></span>
-            <span>${escapeHtml(card.name)}</span>
+            <strong class="overview-card-name">${escapeHtml(card.name)}</strong>
           </div>
-          <span class="status-pill ${status.payClass}">${status.shortLabel}</span>
+          <span class="status-pill ${displayedStatus.payClass}">${pillText}</span>
         </div>
-        <div class="split-value" style="margin-top:8px;">${formatBRL(used)}</div>
-        <div class="split-sub">Fecha ${formatDateBR(status.win.closingDate)} • Vence ${formatDateBR(status.win.dueDate)}</div>
+
+        <div class="overview-card-amount">${formatBRL(displayedUsed)}</div>
+
+        <div class="overview-card-subline">
+          ${isNextMonthShown
+            ? `<strong>Fatura ${monthTitle} (${displayedStatus.cycleLabel})</strong> • ${secondaryLine}`
+            : secondaryLine}
+        </div>
+
         ${card.limit > 0 ? `
           <div class="progress-track">
             <div class="progress-fill" style="width:${pct}%; background:${card.color}"></div>
           </div>
         ` : ''}
+
+        ${extraMetaHtml}
       </div>
     `;
   }).join('');
@@ -776,16 +840,8 @@ function renderOverviewScreen(items, mKey) {
       <div class="mini-kpi open-invoices-kpi" id="openInvoicesKpi">
         <span class="split-label">Faturas Abertas (${formatMonthShort(mKey)})</span>
         <div class="split-value ${openInvoicesTotal > 0 ? 'val-amber' : ''}">${formatBRL(openInvoicesTotal)}</div>
-        <div class="split-sub">${openInvoices.length} ${openInvoices.length === 1 ? 'fatura aberta' : 'faturas abertas'}</div>
+        <div class="split-sub">${openInvoicesCurr.length} ${openInvoicesCurr.length === 1 ? 'fatura aberta' : 'faturas abertas'}</div>
       </div>
-    </div>
-
-    <div class="section-block">
-      <div class="section-header-row">
-        <span class="section-title">Faturas Abertas do Mês</span>
-        <button class="link-btn" id="goToCardsFromOpenBtn">Gerenciar →</button>
-      </div>
-      ${openInvoicesListHtml}
     </div>
 
     <div class="section-block">
@@ -793,7 +849,7 @@ function renderOverviewScreen(items, mKey) {
         <span class="section-title">Cartões</span>
         <button class="link-btn" id="goToCardsBtn">Ver todos →</button>
       </div>
-      <div class="overview-cards-row">${cardTilesHtml}</div>
+      <div class="overview-cards-stack">${cardTilesHtml}</div>
     </div>
 
     <div class="section-block">
@@ -817,29 +873,17 @@ function renderOverviewScreen(items, mKey) {
     switchScreen('cards');
   });
 
-  document.getElementById('goToCardsFromOpenBtn')?.addEventListener('click', () => {
-    selectedCardId = 'all';
-    switchScreen('cards');
-  });
-
   document.getElementById('goToCardsBtn').addEventListener('click', () => {
     selectedCardId = 'all';
     switchScreen('cards');
   });
+
   document.getElementById('goToTxBtn').addEventListener('click', () => switchScreen('transactions'));
 
   container.querySelectorAll('[data-jump-card]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      if (e.target.closest('[data-overview-pay]')) return;
+    el.addEventListener('click', () => {
       selectedCardId = el.dataset.jumpCard;
       switchScreen('cards');
-    });
-  });
-
-  container.querySelectorAll('[data-overview-pay]').forEach((btn) => {
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      await toggleCardInvoicePaid(btn.dataset.overviewPay, mKey);
     });
   });
 
