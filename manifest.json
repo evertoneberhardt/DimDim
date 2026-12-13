@@ -4,7 +4,7 @@
   "description": "Controle financeiro pessoal simples e minimalista.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#fafafa",
+  "background_color": "#171717",
   "theme_color": "#171717",
   "orientation": "portrait-primary",
   "icons": [
