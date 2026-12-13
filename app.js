@@ -10,7 +10,7 @@ import {
   importDatabase
 } from './db.js';
 
-const APP_VERSION = 'v10';
+const APP_VERSION = 'v11';
 const THEME_KEY = 'financa_minimal_theme';
 let swRegistration = null;
 
